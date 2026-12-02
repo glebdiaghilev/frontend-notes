@@ -3,6 +3,7 @@ const Button = (props) => {
         className = '',
         type = 'button',
         children,
+        onClick,
     } = props
 
     return (
