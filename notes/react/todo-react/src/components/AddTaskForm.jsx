@@ -1,13 +1,15 @@
 import Field from "./Field"
 import Button from "./Button"
+import { useContext } from "react"
+import { TasksContext } from "../context/TasksContext"
 
-const AddTaskForm = (props) => {
+const AddTaskForm = () => {
     const { 
       addTask,
       newTaskTitle,
       setNewTaskTitle,
       newTaskInputRef,
-    } = props
+    } = useContext(TasksContext)
 
     const onSubmit = (event) => {
       event.preventDefault()
@@ -22,7 +24,7 @@ const AddTaskForm = (props) => {
             id="new-task"
             value={newTaskTitle}
             onInput={(event) => setNewTaskTitle(event.target.value)}
-            ref={ref}
+            ref={newTaskInputRef}
           /> 
           <Button type="submit">Add</Button>
       </form>
