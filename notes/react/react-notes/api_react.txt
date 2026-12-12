@@ -1,0 +1,167 @@
+(для сервера использую json-server)
+
+устанавливаем в папке сервер:
+1. cd notes/react/todo-react
+2. npm i -D json-server
+
+после же создаем в todo-react файл db.json, и записывам сюда:
+{
+  "tasks": [
+    { "id": "task-1", "title": "buy a milk", "isDone": false },
+    { "id": "task-2", "title": "drink a milk", "isDone": true }
+  ]
+}
+
+теперь переходим в package.json, и в scripts после build пропишем:
+"server": "json-server db.json --watch --port 3001",
+
+запускаем два терминала: npm run server, npm run dev.
+
+до этого момента, задачи были зашиты в код, в useTasks.js был массив с
+начальными значениями и использован он был, как состояние по умолчанию.
+
+это хорошо для автономных приложений, но в реальных приложениях данные
+почти всегда приходят с сервера. уберем привязку к localStorage и 
+начнем загружать задачи из api через json-server.
+
+если бы это был реальный проект с офлайн-режимом, можно было бы совмещать
+и сервер, и localStorage.
+
+очистим начальное значение у useState у tasks, и удалим все выражение с
+useTasksLocalStorage(), удаляем импорт и лишний useEffect() c saveTasks().
+
+теперь нужно выполнить запрос к серверу, когда компонент, в котором будет
+вызываться хук useTasks() смонтируется в dom.
+
+прямо в старый useEffect делаем запрос fetch:
+useEffect(() => {
+  newTaskInputRef.current.focus()
+
+  fetch(`http://localhost:3001/tasks`)
+    .then((response) => response.json())
+    .then(setTasks)
+}, [])
+
+теперь нужно заняться добавлением задачи, за которую отвечает addTask().
+до этого момента при добавлении новой задачи просто обновлялся локальный стейт.
+теперь данные не только должны появлятся в интерфейсе, но и отправляться на json-server.
+
+переписываем addTask:
+const addTask = useCallback((title) => {
+  const newTask = {
+    title,
+    isDone: false,
+  }
+
+  fetch(`http://localhost:3001/tasks`, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+    },
+    body: JSON.stringify(newTask)
+  })
+    .then((response) => response.json())
+    .then((addedTask) => {
+      setTasks((prevTasks) => [...prevTasks, addedTask])
+      setNewTaskTitle('')
+      setSearchQuery('')
+      newTaskInputRef.current.focus()
+    })
+}, [])
+
+теперь нужно переписать удаление задач, до этого момента deleteTask
+просто фильтровал задачи и устанавливал новое локальное значение, но
+теперь задача должна исчезать не только в интерфейсе, но и удалятся с сервера.
+
+перепишем deleteTask:
+const deleteTask = useCallback((taskId) => {
+  setTasks(
+    tasks.filter((task) => task.id !== taskId)
+  )
+
+  fetch(`http://localhost:3001/tasks/${taskId}`, {
+    method: 'DELETE',
+  })
+    .then(() => {
+      setTasks(
+        tasks.filter((task) => task.id !== taskId)
+      )
+    })
+}, [tasks])
+здесь просто укажем метод DELETE, и удалим задачу, даже принимать
+ничего не надо.
+
+теперь стоит заняться удалением всех задач. json-server не поддерживает
+очистку всей коллекции одним запросом, потому что имитирует одним запросом
+стандартный rest api, если бы был настоящий сервер, можно было бы попросить
+бекендера создать отдельную "ручку", которую можно дернуть, чтобы удалить
+все задачи, но в этом случае придется отправить DELETE для каждой задачи.
+
+переписываем deleteAllTasks:
+const deleteAllTasks = useCallback(() => {
+  const isConfirmed = confirm('you want to delete all?')
+  
+  if (isConfirmed) {
+    setTasks([])
+
+    Promise.all(
+      tasks.map(({ id }) => {
+        return fetch(`http://localhost:3001/tasks/${taskId}`, {
+           method: 'DELETE',
+        })
+      })
+    ).then(() => setTasks([]))
+  }
+}, [tasks])
+
+теперь нужно обновить состояние isDone конкретной задачи (toggleTaskComplete).
+toggleTaskComplete перепишем:
+const toggleTaskComplete = useCallback((taskId, isDone) => {
+  fetch(`http://localhost:3001/tasks/${taskId}`, {
+    method: 'PATCH',
+    headers: {
+      'Content-Type': 'application/json',
+    },
+    body: JSON.stringify({ isDone })
+  })
+    .then(() => {
+      setTasks(
+        tasks.map((task) => {
+          if (task.id === taskId) {
+            return { ...task, isDone }
+          }
+          
+          return task
+        })
+      )
+    })
+}, [tasks])
+
+сейчас все запросы к серверу размазаны по useTasks.js. так делают редко,
+в крупных продакшенах работу с api выносят в отдельные модули, чтобы код
+был чище.
+
+создаем папку api -> tasksAPI.js
+теперь же пишем в tasksAPI.js этот код:
+const URL = 'http://localhost:3001/tasks'
+
+const headers = {
+  'Content-Type': 'application/json',
+}
+
+const tasksAPI = {
+  getAll: () => {},
+
+  add: () => {},
+
+  delete: () => {},
+
+  deleteAll: () => {},
+
+  toggleComplete: () => {},
+}
+
+export default tasksAPI
+
+заполняем эти функции, в return возвращаем fetch, и каждую
+функцию просто рефакторим при помощи tasksAPI.
