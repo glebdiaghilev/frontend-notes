@@ -137,3 +137,23 @@ addToHistoryButtonElement.addEventListener('click', () => {
 showHistoryButtonElement.addEventListener('click', () => {
     console.log('history:', window.history)
 })
+
+// событие popstate
+/*
+срабатывает на window каждый раз, когда пользователь двигается 
+по истории браузера: нажимает кнопки «Назад» / «Вперёд» в браузере, 
+делает свайп назад на телефоне или когда в коде вызываются 
+history.back(), history.forward(), history.go().
+
+важные особенности:
+1. при вызове pushState() и replaceState() это событие не срабатывает.
+2. срабатывает при клике по якорным ссылкам (например, #user-info), 
+так как они тоже создают запись в истории.
+3. в объекте события есть свойство event.state - там лежат те самые 
+данные (первый аргумент), которые мы передавали в pushState или replaceState.
+*/
+window.addEventListener('popstate', (event) => {
+    console.log('произошел переход по истории!')
+    console.log('сохраненные данные (state):', event.state)
+    console.log('текущий путь:', window.location.pathname)
+})

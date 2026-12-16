@@ -1,0 +1,286 @@
+все приложение todo-react работает на одной странице, какая бы логика
+не была внутри, снаружи это просто 1 html-файл, и браузер считает, что 
+пользователь находится на индексной главной странице сайта.
+
+реальное приложение почти всегда имеет разные страницы: список всех задач,
+детальная страница конкретной задачи, какие-нибудь настройки. для пользователя
+это привычно, он может открыть ссылку на конкретную страницу, обновить ее,
+добавить закладки.
+
+в react из коробки маршрутизации нет потому, что это ui библиотека, а не полноценный
+фреймворк. для маршрутизации используют react router, но можно реализовать свой, простой
+router, чтобы понять механику.
+
+создадим Router.jsx в папке src, не помещаем ее в components, так как router будет 
+верхнеуровневой оберткой приложения, а не самостоятельным многократно переиспользуемым
+компонентом.
+
+внутри router.jsx нужно хранить текущий путь, следить за изменениями этого пути, и рендерить
+компонент, который соответствует пути.
+
+напишем простенькую архитектуру для router.jsx:
+export const useRoute = () => {
+  // создаем состояние для пути, чтобы его менять
+  const [path, setPath] = useState(window.location.pathname)
+
+  // для изменений пути вешаем на состояние хук useEffect
+  useEffect(() => {
+    // функция смены пути
+    const onLocationChange = () => {
+      setPath(window.location.pathname)
+    }
+
+    // меняем путь при помощи события-слежки popstate
+    window.addEventListener('popstate', onLocationChange)
+
+    // чистка
+    return () => {
+      window.removeEventListener('popstate', onLocationChange)
+    }
+  }, [])
+
+  // возвращаем действующий путь
+  return path
+}
+
+const Router = (props) => {
+  // создаем prop, чтобы хранить там пути для страниц
+  const { routes } = props
+  // берем хук
+  const path = useRoute()
+  // через оператор нулевого слияния используем нужный путь
+  const Page = routes[path] ?? routes['*']
+
+  return <Page />
+}
+
+export default Router
+
+после этого создадим заглушки tasksPage, taskPage.
+таким образом, разделяется логика отображения. список и отображение
+задач будет на tasksPage, а отдельная задача на taskPage.
+
+теперь переходим в App и меняем код:
+import Router from "./Router"
+import TasksPage from "./pages/TasksPage"
+import TaskPage from "./pages/TaskPage"
+
+const App = () => {
+  const routes = {
+    '/': TasksPage,
+    '/tasks/123': TaskPage,
+    '*': () => <div>404 Page not found</div>,
+  }
+
+  return (
+    <Router routes={routes} />
+  )
+}
+
+export default App
+
+в tasksPage переносим провайдер и появляется привычное окно приложения.
+для taskPage нужно:
+1. получить id из url;
+2. получить данные задачи с сервера по id;
+3. отобразить задачу.
+
+пока что в есть только фиксированный путь, потому id придется написать прям в теле.
+для taskPage будет использован метод для получения данных задачи с сервера по id,
+значит нужно в tasksAPI.js написать еще один метод:
+getById: (id) => {
+  return fetch(`${URL}/${id}`)
+    .then((response) => response.json())
+},
+
+и вот переписанный taskPage:
+import tasksAPI from "../api/tasksAPI"
+
+const TasksPage = () => {
+  const taskId = '123'
+
+  const [task, setTask] = useState(null)
+  const [isLoading, setIsLoading] = useState(true)
+  const [hasError, setHasError] = useState(false)
+
+  useEffect(() => {
+    tasksAPI.getById(taskId).
+      then((taskData) => {
+        setTask(taskData)
+        setHasError(false)
+      })
+      .catch(() => {
+        setHasError(true)
+      })
+      .finally(() => {
+        setIsLoading(false)
+      })
+  }, [])
+
+  if (isLoading) {
+    return <div>Loading...</div>
+  }
+
+  if (hasError) {
+    return <div>Task not found!</div>
+  }
+
+  return (
+    <div>
+      <h1>{task.title}</h1>
+      <p>{task.isDone ? 'task complete' : 'task incomplete'}</p>
+    </div>
+  )
+}
+
+export default TasksPage
+
+теперь необходимо реализовать переход с главной страницы со всеми задачами
+на страницу конкретной задачи. сделаем это через обычную ссылку.
+
+в todoItem.jsx для вывода заголовка задачи используется тег label, но помещать
+во внутрь тег ссылки будет некорректно, но и удалять label полностью нельзя
+(пострадает accessibility).
+перепишем этот кусок:
+<label
+  className="todo-item__label visually-hidden"
+  htmlFor={id}
+>
+  {title}
+</label>
+<a href={`/tasks/${id}`} aria-label="task detail page">
+  {title}
+</a>
+
+теперь нажмем на example задачу, и увидим стандартное поведение ссылки в браузере:
+на мгновение страница загрузилась заново, хоть и адресовался новый компонент. в react
+так быть не должно, нужно перехватывать клик по ссылке ссылке, отменять стандартное
+поведение браузера, и затем вручную проводить какие-либо действия.
+
+создадим специальный компонент (RouterLink), который будет имитировать обычную ссылку,
+но будет работать по правилам react.
+
+пишем RouterLink:
+const RouterLink = (props) => {
+  const {
+    to,
+    children,
+    ...rest
+  } = props
+
+  const handleClick = (event) => {
+    event.preventDefault()
+    window.history.pushState({}, '', to)
+    window.dispatchEvent(new PopStateEvent('popstate'))
+  }
+
+  return (
+    <a href={to} onClick={handleClick} {...rest}>
+      {children}
+    </a>
+  )
+}
+
+export default RouterLink
+
+сейчас роутер умеет работать только с жесткими путями, чтобы не заводить отдельный маршрут
+под каждую задачу со своим id нужно сделать поддержку динамических параметров (шаблонов).
+есть два пути решения:
+1. костыльный, не универсальный, идеальный для мелкого проекта. просто проверим, начинается
+ли url с /tasks/, если да, то отдадим компонент taskPage, и передадим в него id из url.
+2. правильный, универсальный. напишем функцию, которая умеет сравнивать url с шаблонами 
+определенного формата, и доставать параметры из любых маршрутов.
+
+реализуем первый вариант.
+напишем в router.jsx вот это условие:
+if (path.startsWith('/tasks/')) {
+  const id = path.replace('/tasks/', '')
+  const taskPage = routes['/tasks/:id']
+
+  return <TaskPage params={{ id }}/>
+}
+
+в taskPage напишем вот так (используем шаблон :id):
+const TasksPage = (props) => {
+  const { params } = props
+  const taskId = params.id
+
+и в app перепишем одну строку:
+'/tasks/:id': TaskPage,
+
+теперь реализуем по взрослому, вторым вариантом.
+переписываем router.jsx:
+import { useEffect, useState } from "react"
+
+const matchPath = (path, route) => {
+  const pathParts = path.split('/')   // '/tasks/123' => ['', 'tasks', '123']
+  const routePaths = route.split('/') // '/tasks/123' => ['', 'tasks, ':id']
+
+  // проверяем, что длина совпадает
+  if (pathParts.length !== routePaths.length) {
+    return null
+  }
+
+  // создаем переменную параметров, в котором запишем id
+  const params = {}
+
+  // перебираем route шаблон и путь:
+  for (let i = 0; i < routePaths.length; i++) {
+    // необходимо найти :id, здесь ищем :, для шаблона :id
+    if (routePaths[i].startsWith(':')) {
+      // срезаем двоеточие
+      const paramName = routePaths[i].slice(1)
+
+      // записываем в params этот id
+      params[paramName] = pathParts[i]
+    } else if (routePaths[i] !== pathParts[i]) {
+      return null
+    }
+  }
+
+  return params
+}
+
+export const useRoute = () => {
+  const [path, setPath] = useState(window.location.pathname)
+
+  useEffect(() => {
+    const onLocationChange = () => {
+      setPath(window.location.pathname)
+    }
+
+    window.addEventListener('popstate', onLocationChange)
+
+    return () => {
+      window.removeEventListener('popstate', onLocationChange)
+    }
+  }, [])
+
+  return path
+}
+
+const Router = (props) => {
+  const { routes } = props
+  const path = useRoute()
+
+  // перебираем шаблоны, чтобы получить нужный:
+  for (const route in routes) {
+    // с помощью функции получаем id
+    const params = matchPath(path, route)
+
+    // если id в params есть, или что-то вообще есть, то:
+    if (params) {
+      // получаем и возвращаем page
+      const Page = routes[route]
+
+      return <Page params={params} />
+    }
+  }
+
+  // убедились, что ничего нет и выдаем ошибку
+  const NotFound = routes['*']
+
+  return <NotFound />
+}
+
+export default Router
