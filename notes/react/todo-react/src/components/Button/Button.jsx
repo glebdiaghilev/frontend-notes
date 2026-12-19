@@ -14,6 +14,7 @@ const Button = (props) => {
             className={`${styles.button} ${className}`}
             type={type}
             disabled={isDisabled}
+            onClick={onClick}
         >
             {children}
         </button>

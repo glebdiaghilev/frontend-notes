@@ -1,10 +1,4 @@
 {
-  "tasks": [
-    {
-      "title": "gg",
-      "isDone": false,
-      "id": "Kks77tbQgDA"
-    }
-  ],
+  "tasks": [],
   "$schema": "./node_modules/json-server/schema.json"
 }
