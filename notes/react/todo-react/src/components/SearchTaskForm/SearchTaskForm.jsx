@@ -1,6 +1,6 @@
 import { useContext } from "react"
-import { TasksContext } from "../context/TasksContext"
-import Field from "./Field"
+import { TasksContext } from "../../context/TasksContext"
+import Field from "../Field/Field"
 
 const SearchTaskForm = (props) => {
   const { styles } = props

@@ -1,24 +1,9 @@
 {
   "tasks": [
     {
-      "id": "task-1",
-      "title": "buy a milk",
-      "isDone": false
-    },
-    {
-      "id": "task-2",
-      "title": "drink a milk",
-      "isDone": true
-    },
-    {
-      "title": "sss",
+      "title": "gg",
       "isDone": false,
-      "id": "PfWBmTrpMMw"
-    },
-    {
-      "id": 123,
-      "title": "Example",
-      "isDone": false
+      "id": "Kks77tbQgDA"
     }
   ],
   "$schema": "./node_modules/json-server/schema.json"

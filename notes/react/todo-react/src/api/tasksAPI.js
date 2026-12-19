@@ -23,7 +23,7 @@ const tasksAPI = {
       .then((response) => response.json())
   },
 
-  delete: (id) => {
+  delete: (taskId) => {
     return fetch(`${URL}/${taskId}`, { method: 'DELETE' })
   },
 
